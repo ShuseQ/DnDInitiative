@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.dndinitiative.model.CombatStateTest" tests="38" skipped="0" failures="0" errors="0" timestamp="2026-12-01T11:39:02" hostname="a31w05.class.kbsu" time="0.091">
+  <properties/>
+  <testcase name="re-adding the same timed effect refreshes its duration without duplicates" classname="com.example.dndinitiative.model.CombatStateTest" time="0.033"/>
+  <testcase name="reroll all during setup highlights the new fastest combatant" classname="com.example.dndinitiative.model.CombatStateTest" time="0.028"/>
+  <testcase name="clear all resets combatants round and effects" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="combatant with the highest initiative is highlighted initially" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="removing the current last combatant keeps a valid current index" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="next turn moves down the initiative order" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="bulk add trims names and ignores blank names" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="adding a faster combatant mid-combat keeps the current turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="same effect name in different polarities is stored separately" classname="com.example.dndinitiative.model.CombatStateTest" time="0.009"/>
+  <testcase name="adding a faster combatant at the start of a later round keeps the current turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="removing an effect leaves the other effects intact" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="exhaustion level can be adjusted and removed at zero" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="adding a faster combatant during setup highlights the newcomer" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="reroll of an unknown combatant does nothing" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="next round starts after the last combatant" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="removing the current combatant passes the turn to the next one" classname="com.example.dndinitiative.model.CombatStateTest" time="0.002"/>
+  <testcase name="adding a timed effect stores it without changing the turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="timed effects tick only at the end of their holders turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="re-adding exhaustion raises its level up to the maximum" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="saving modifiers does not change initiative or order" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="exhaustion never ticks down on its own" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="last turn ticks effects before starting the next round" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="removing the last combatant resets the encounter" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="reroll all on an empty state does nothing" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="bulk add during setup can highlight a newcomer with the highest initiative" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="bulk add sorts all newcomers by initiative" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="individual reroll during setup highlights the new fastest combatant" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="reroll all rolls a separate d20 with each combatant bonuses" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="effect with one turn left is removed after its holders turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="combatants are sorted from highest initiative to lowest" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="invalid effect duration or blank name is ignored" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="single combatant immediately switches to the next round" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="bulk add mid-combat keeps the current turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="removing a non-current combatant keeps the current turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="individual reroll uses saved bonuses and keeps the current turn" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="next turn on an empty state does nothing" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <testcase name="equal initiative keeps insertion order" classname="com.example.dndinitiative.model.CombatStateTest" time="0.001"/>
+  <testcase name="empty bulk add does not change the state" classname="com.example.dndinitiative.model.CombatStateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

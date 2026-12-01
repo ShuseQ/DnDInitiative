@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.7.3" type="partial_results">
+    <map id="UnsafeIntentLaunch">
+            <map id="unprotected">
+                <entry
+                    name="com.example.dndinitiative.MainActivity"
+                    boolean="true"/>
+            </map>
+    </map>
+    <map id="UnusedResources">
+        <entry
+            name="model"
+            string="color[ic_launcher_background(U),app_background(U)],drawable[ic_d20(U),ic_launcher_foreground(U)],mipmap[ic_launcher(U)],plurals[effect_turns_left(U),participants_count(U)],string[app_name(U),screen_title(U),app_subtitle(U),round_upper(U),round_number(U),current_turn(U),initiative_value(U),turn_order(U),turn_progress(U),active_turn(U),turn_badge(U),position_in_queue(U),delete_character(U),clear_all(U),clear_all_title(U),clear_all_text(U),clear_all_confirm(U),next_turn(U),next_round(U),empty_title(U),empty_text(U),d20_label(U),add_first_character(U),add_character(U),new_character(U),name_label(U),name_hint(U),name_error(U),initiative_label(U),initiative_hint(U),initiative_error(U),add(U),add_n(U),cancel(U),quantity_label(U),quantity_hint(U),decrease_quantity(U),increase_quantity(U),roll_d20(U),reroll(U),roll_all_d20(U),roll_character_d20(U),roll_result_title(U),roll_results_title(U),roll_breakdown(U),roll_total(U),batch_manual_hint(U),modifiers_summary(U),edit_bonuses(U),edit_combatant_title(U),edit_combatant_hint(U),save(U),dexterity_modifier_label(U),dexterity_modifier_hint(U),other_bonus_label(U),other_bonus_hint(U),bonus_error(U),bonus_hint(U),sign_toggle(U),effects_title_count(U),effects_expand(U),effects_collapse(U),effects_empty(U),effects_negative(U),effects_negative_hint(U),effects_positive(U),effects_positive_hint(U),effect_choose(U),effect_custom_option(U),effect_custom_label(U),effect_custom_hint(U),effect_duration_label(U),effect_duration_hint(U),effect_duration_error(U),effect_add(U),effect_remove(U),effect_decrease_exhaustion(U),effect_increase_exhaustion(U),effect_exhaustion_level(U),effect_exhaustion_level_max(U),effect_exhaustion_hint(U),effect_timer_hint(U)],style[Theme_DndInitiative(U)];4^0^3,59^1;;;"/>
+    </map>
+
+</incidents>

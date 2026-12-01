@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "/tmp/opencode/gradle-home/daemon/8.9/com.example.dndinitiative.app-debug-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "/tmp/opencode/gradle-home/daemon/8.9/com.example.dndinitiative.app-main-6:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.example.dndinitiative.app-debug-4:/drawable_ic_d20.xml.flat",
+        "source": "com.example.dndinitiative.app-main-6:/drawable/ic_d20.xml"
+    },
+    {
+        "merged": "/tmp/opencode/gradle-home/daemon/8.9/com.example.dndinitiative.app-debug-4:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "/tmp/opencode/gradle-home/daemon/8.9/com.example.dndinitiative.app-main-6:/drawable/ic_launcher_foreground.xml"
+    }
+]
