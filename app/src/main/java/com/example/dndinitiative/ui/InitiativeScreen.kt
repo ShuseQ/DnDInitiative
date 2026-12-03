@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,16 +70,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.dndinitiative.R
+import com.example.dndinitiative.model.CharacterPreset
 import com.example.dndinitiative.model.CombatEffect
 import com.example.dndinitiative.model.CombatState
 import com.example.dndinitiative.model.Combatant
 import com.example.dndinitiative.model.CombatantRoll
 import com.example.dndinitiative.model.EffectKind
 import com.example.dndinitiative.model.EffectPolarity
+import com.example.dndinitiative.model.GroupPreset
+import com.example.dndinitiative.model.PresetLibrary
+import com.example.dndinitiative.model.PresetMergeResult
+import com.example.dndinitiative.model.PresetSaveResult
 import com.example.dndinitiative.ui.theme.DndInitiativeTheme
 import com.example.dndinitiative.ui.theme.TurnOutline
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +99,10 @@ fun InitiativeScreen(
         name: String,
         initiative: Int,
         dexterityModifier: Int,
-        otherBonus: Int
+        otherBonus: Int,
+        hp: Int?,
+        armorClass: Int?,
+        notes: String
     ) -> Unit,
     onAddEffect: (
         combatantId: String,
@@ -105,18 +116,38 @@ fun InitiativeScreen(
     onNextTurn: () -> Unit,
     onRemoveCombatant: (String) -> Unit,
     onClearAll: () -> Unit,
+    presets: PresetLibrary = PresetLibrary(),
+    onSaveCharacterPreset: (CharacterPreset) -> PresetSaveResult = {
+        PresetSaveResult.INVALID
+    },
+    onDeleteCharacterPreset: (String) -> Unit = {},
+    onSaveGroupPreset: (GroupPreset) -> PresetSaveResult = {
+        PresetSaveResult.INVALID
+    },
+    onDeleteGroupPreset: (String) -> Unit = {},
+    onExportPresets: () -> String = { "{}" },
+    onParsePresetImport: (String) -> PresetLibrary? = { null },
+    onImportPresets: (PresetLibrary) -> PresetMergeResult = {
+        PresetMergeResult(PresetLibrary(), 0, 0, 0, 0)
+    },
     rollEvents: Flow<List<CombatantRoll>> = emptyFlow(),
     modifier: Modifier = Modifier
 ) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showPresets by rememberSaveable { mutableStateOf(false) }
     var editingCombatantId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingPresetForId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailedRolls by remember { mutableStateOf<List<CombatantRoll>?>(null) }
     val editingCombatant = editingCombatantId?.let { id ->
         state.combatants.firstOrNull { it.id == id }
     }
+    val savingPresetFor = savingPresetForId?.let { id ->
+        state.combatants.firstOrNull { it.id == id }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(rollEvents) {
         rollEvents.collect { rolls ->
@@ -180,6 +211,12 @@ fun InitiativeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showPresets = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = stringResource(R.string.presets_title)
+                        )
+                    }
                     if (state.combatants.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {
                             Icon(
@@ -283,6 +320,7 @@ fun InitiativeScreen(
                             isCurrent = index == state.currentIndex,
                             onRoll = { onRollCombatant(combatant.id) },
                             onEditCombatant = { editingCombatantId = combatant.id },
+                            onSavePreset = { savingPresetForId = combatant.id },
                             onAddEffect = { name, polarity, kind, durationTurns ->
                                 onAddEffect(
                                     combatant.id,
@@ -312,7 +350,9 @@ fun InitiativeScreen(
             onAdd = { combatants ->
                 onAddCombatants(combatants)
                 showAddDialog = false
-            }
+            },
+            presets = presets.characters,
+            onSavePreset = onSaveCharacterPreset
         )
     }
 
@@ -320,16 +360,67 @@ fun InitiativeScreen(
         EditCombatantDialog(
             combatant = editingCombatant,
             onDismiss = { editingCombatantId = null },
-            onSave = { name, initiative, dexterityModifier, otherBonus ->
+            onSave = { name, initiative, dexterityModifier, otherBonus, hp, armorClass, notes ->
                 onUpdateCombatant(
                     editingCombatant.id,
                     name,
                     initiative,
                     dexterityModifier,
-                    otherBonus
+                    otherBonus,
+                    hp,
+                    armorClass,
+                    notes
                 )
                 editingCombatantId = null
             }
+        )
+    }
+
+    if (savingPresetFor != null) {
+        val initialPreset = remember(savingPresetFor.id) {
+            CharacterPreset(
+                name = savingPresetFor.name,
+                dexterityModifier = savingPresetFor.dexterityModifier,
+                otherBonus = savingPresetFor.otherBonus,
+                hp = savingPresetFor.hp,
+                armorClass = savingPresetFor.armorClass,
+                notes = savingPresetFor.notes
+            )
+        }
+        CharacterPresetDialog(
+            initial = initialPreset,
+            title = stringResource(R.string.presets_save_title),
+            onDismiss = { savingPresetForId = null },
+            onSave = { preset ->
+                val result = onSaveCharacterPreset(preset)
+                if (result != PresetSaveResult.INVALID) {
+                    val message = context.getString(
+                        if (result == PresetSaveResult.CREATED) {
+                            R.string.presets_saved_created
+                        } else {
+                            R.string.presets_saved_updated
+                        },
+                        preset.name
+                    )
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
+                result
+            }
+        )
+    }
+
+    if (showPresets) {
+        PresetsScreen(
+            presets = presets,
+            onDismiss = { showPresets = false },
+            onSaveCharacterPreset = onSaveCharacterPreset,
+            onDeleteCharacterPreset = onDeleteCharacterPreset,
+            onSaveGroupPreset = onSaveGroupPreset,
+            onDeleteGroupPreset = onDeleteGroupPreset,
+            onAddCombatants = onAddCombatants,
+            onExportPresets = onExportPresets,
+            onParsePresetImport = onParsePresetImport,
+            onImportPresets = onImportPresets
         )
     }
 
@@ -500,6 +591,7 @@ private fun CombatantCard(
     isCurrent: Boolean,
     onRoll: () -> Unit,
     onEditCombatant: () -> Unit,
+    onSavePreset: () -> Unit,
     onAddEffect: (
         name: String,
         polarity: EffectPolarity,
@@ -616,6 +708,20 @@ private fun CombatantCard(
                     )
                 }
                 IconButton(
+                    onClick = onSavePreset,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = stringResource(
+                            R.string.save_preset_action,
+                            combatant.name
+                        ),
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                IconButton(
                     onClick = onRemove,
                     modifier = Modifier.size(44.dp)
                 ) {
@@ -631,6 +737,22 @@ private fun CombatantCard(
                 }
             }
 
+            val hp = combatant.hp
+            val armorClass = combatant.armorClass
+            if (hp != null || armorClass != null) {
+                Row(
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (hp != null) {
+                        StatChip(text = stringResource(R.string.hp_short, hp))
+                    }
+                    if (armorClass != null) {
+                        StatChip(text = stringResource(R.string.ac_short, armorClass))
+                    }
+                }
+            }
+
             CombatEffectsSection(
                 combatant = combatant,
                 onAddEffect = onAddEffect,
@@ -639,6 +761,22 @@ private fun CombatantCard(
                 modifier = Modifier.padding(start = 14.dp, end = 8.dp, bottom = 10.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun StatChip(text: String) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
@@ -822,7 +960,7 @@ private fun InitiativeScreenPreview() {
             onAddCombatants = {},
             onRollAll = {},
             onRollCombatant = {},
-            onUpdateCombatant = { _, _, _, _, _ -> },
+            onUpdateCombatant = { _, _, _, _, _, _, _, _ -> },
             onAddEffect = { _, _, _, _, _ -> },
             onRemoveEffect = { _, _ -> },
             onAdjustExhaustion = { _, _, _ -> },
@@ -842,7 +980,7 @@ private fun EmptyStatePreview() {
             onAddCombatants = {},
             onRollAll = {},
             onRollCombatant = {},
-            onUpdateCombatant = { _, _, _, _, _ -> },
+            onUpdateCombatant = { _, _, _, _, _, _, _, _ -> },
             onAddEffect = { _, _, _, _, _ -> },
             onRemoveEffect = { _, _ -> },
             onAdjustExhaustion = { _, _, _ -> },

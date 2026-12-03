@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
             DndInitiativeTheme {
                 val viewModel: InitiativeViewModel = viewModel()
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val presets by viewModel.presets.collectAsStateWithLifecycle()
 
                 InitiativeScreen(
                     state = state,
@@ -31,6 +32,14 @@ class MainActivity : ComponentActivity() {
                     onNextTurn = viewModel::nextTurn,
                     onRemoveCombatant = viewModel::removeCombatant,
                     onClearAll = viewModel::clearAll,
+                    presets = presets,
+                    onSaveCharacterPreset = viewModel::saveCharacterPreset,
+                    onDeleteCharacterPreset = viewModel::deleteCharacterPreset,
+                    onSaveGroupPreset = viewModel::saveGroupPreset,
+                    onDeleteGroupPreset = viewModel::deleteGroupPreset,
+                    onExportPresets = viewModel::exportPresets,
+                    onParsePresetImport = viewModel::parsePresetImport,
+                    onImportPresets = viewModel::importPresets,
                     rollEvents = viewModel.rollEvents
                 )
             }

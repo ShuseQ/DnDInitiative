@@ -22,11 +22,56 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.dndinitiative.R
 import com.example.dndinitiative.model.CreatureType
 
 private val AvatarShape = RoundedCornerShape(16.dp)
+
+/**
+ * Аватарка существа, подобранная по имени.
+ *
+ * Используется и в карточке боя, и в списках пресетов, поэтому не содержит
+ * бейджа инициативы.
+ */
+@Composable
+fun CreatureAvatar(
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+    borderWidth: Dp = 1.dp
+) {
+    val creature = CreatureType.resolve(name)
+    val container = creature.containerColor()
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(AvatarShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(container, container.copy(alpha = 0.72f))
+                )
+            )
+            .border(
+                width = borderWidth,
+                color = borderColor,
+                shape = AvatarShape
+            )
+    ) {
+        Image(
+            bitmap = ImageBitmap.imageResource(creature.avatarRes()),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(size * 0.08f),
+            contentScale = ContentScale.Fit,
+            filterQuality = FilterQuality.None
+        )
+    }
+}
 
 /**
  * Квадратная аватарка существа с инициативой в левом нижнем углу.
@@ -41,36 +86,16 @@ fun CombatantAvatar(
     isCurrent: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val creature = CreatureType.resolve(name)
-    val container = creature.containerColor()
-
-    Box(
-        modifier = modifier
-            .size(64.dp)
-            .clip(AvatarShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(container, container.copy(alpha = 0.72f))
-                )
-            )
-            .border(
-                width = if (isCurrent) 2.dp else 1.dp,
-                color = if (isCurrent) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                },
-                shape = AvatarShape
-            )
-    ) {
-        Image(
-            bitmap = ImageBitmap.imageResource(creature.avatarRes()),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(5.dp),
-            contentScale = ContentScale.Fit,
-            filterQuality = FilterQuality.None
+    Box(modifier = modifier.size(64.dp)) {
+        CreatureAvatar(
+            name = name,
+            size = 64.dp,
+            borderColor = if (isCurrent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            },
+            borderWidth = if (isCurrent) 2.dp else 1.dp
         )
         Box(
             modifier = Modifier

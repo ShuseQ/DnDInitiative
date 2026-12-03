@@ -683,4 +683,34 @@ class CombatStateTest {
             )
         )
     }
+
+    @Test
+    fun `editing a combatant stores profile fields`() {
+        val state = CombatState(
+            combatants = listOf(
+                Combatant(id = "a", name = "Арториус", initiative = 21),
+                Combatant(id = "l", name = "Лираэль", initiative = 17)
+            ),
+            currentIndex = 1,
+            round = 2
+        )
+
+        val updated = state.updateCombatant(
+            id = "a",
+            name = "Арториус",
+            initiative = 21,
+            dexterityModifier = 4,
+            otherBonus = 1,
+            hp = 32,
+            armorClass = 18,
+            notes = "Паладин"
+        )
+
+        val arthur = updated.combatants.first { it.id == "a" }
+        assertEquals(32, arthur.hp)
+        assertEquals(18, arthur.armorClass)
+        assertEquals("Паладин", arthur.notes)
+        assertEquals("Лираэль", updated.currentCombatant?.name)
+        assertEquals(2, updated.round)
+    }
 }

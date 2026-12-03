@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,11 +29,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.dndinitiative.R
 import com.example.dndinitiative.model.Combatant
+import com.example.dndinitiative.model.MAX_NAME_LENGTH
 
-private val EditBonusInput = Regex("^[+-]?\\d{0,3}$")
 private val EditInitiativeInput = Regex("^-?\\d{0,4}$")
 
-/** Редактирование имени, инициативы и сохранённых бонусов участника. */
+/** Редактирование имени, инициативы, бонусов, HP, AC и заметок участника. */
 @Composable
 fun EditCombatantDialog(
     combatant: Combatant,
@@ -39,7 +42,10 @@ fun EditCombatantDialog(
         name: String,
         initiative: Int,
         dexterityModifier: Int,
-        otherBonus: Int
+        otherBonus: Int,
+        hp: Int?,
+        armorClass: Int?,
+        notes: String
     ) -> Unit
 ) {
     var name by rememberSaveable(combatant.id) {
@@ -49,20 +55,31 @@ fun EditCombatantDialog(
         mutableStateOf(combatant.initiative.toString())
     }
     var dexterityText by rememberSaveable(combatant.id) {
-        mutableStateOf(formatEditBonusInput(combatant.dexterityModifier))
+        mutableStateOf(formatBonusInput(combatant.dexterityModifier))
     }
     var otherBonusText by rememberSaveable(combatant.id) {
-        mutableStateOf(formatEditBonusInput(combatant.otherBonus))
+        mutableStateOf(formatBonusInput(combatant.otherBonus))
+    }
+    var hpText by rememberSaveable(combatant.id) {
+        mutableStateOf(formatProfileStat(combatant.hp))
+    }
+    var acText by rememberSaveable(combatant.id) {
+        mutableStateOf(formatProfileStat(combatant.armorClass))
+    }
+    var notes by rememberSaveable(combatant.id) {
+        mutableStateOf(combatant.notes)
     }
 
     val cleanName = name.trim()
     val initiative = initiativeText.toIntOrNull()
-    val dexterityModifier = parseEditBonus(dexterityText)
-    val otherBonus = parseEditBonus(otherBonusText)
+    val dexterityModifier = parseProfileBonus(dexterityText)
+    val otherBonus = parseProfileBonus(otherBonusText)
+    val statsValid = isProfileStatValid(hpText) && isProfileStatValid(acText)
     val canSave = cleanName.isNotEmpty() &&
         initiative != null &&
         dexterityModifier != null &&
-        otherBonus != null
+        otherBonus != null &&
+        statsValid
 
     val signToggleLabel = stringResource(R.string.sign_toggle)
 
@@ -76,10 +93,16 @@ fun EditCombatantDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { if (it.length <= 40) name = it },
+                    onValueChange = { if (it.length <= MAX_NAME_LENGTH) name = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.name_label)) },
                     placeholder = { Text(stringResource(R.string.name_hint)) },
@@ -113,7 +136,7 @@ fun EditCombatantDialog(
                     EditBonusField(
                         value = dexterityText,
                         onValueChange = {
-                            if (it.length <= 4 && it.matches(EditBonusInput)) {
+                            if (it.length <= 4 && it.matches(ProfileBonusInput)) {
                                 dexterityText = it
                             }
                         },
@@ -121,13 +144,15 @@ fun EditCombatantDialog(
                         placeholder = stringResource(R.string.dexterity_modifier_hint),
                         isError = dexterityModifier == null,
                         signToggleLabel = signToggleLabel,
-                        onToggleSign = { dexterityText = toggleEditSign(dexterityText) },
+                        onToggleSign = {
+                            dexterityText = toggleProfileBonusSign(dexterityText)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     EditBonusField(
                         value = otherBonusText,
                         onValueChange = {
-                            if (it.length <= 4 && it.matches(EditBonusInput)) {
+                            if (it.length <= 4 && it.matches(ProfileBonusInput)) {
                                 otherBonusText = it
                             }
                         },
@@ -135,10 +160,30 @@ fun EditCombatantDialog(
                         placeholder = stringResource(R.string.other_bonus_hint),
                         isError = otherBonus == null,
                         signToggleLabel = signToggleLabel,
-                        onToggleSign = { otherBonusText = toggleEditSign(otherBonusText) },
+                        onToggleSign = {
+                            otherBonusText = toggleProfileBonusSign(otherBonusText)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                ProfileStatsFields(
+                    hpText = hpText,
+                    onHpChange = { hpText = it },
+                    acText = acText,
+                    onAcChange = { acText = it }
+                )
+
+                ProfileNotesField(
+                    value = notes,
+                    onValueChange = { notes = it }
+                )
+
+                Text(
+                    text = stringResource(R.string.profile_optional_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 if (cleanName.isEmpty()) {
                     Text(
@@ -181,9 +226,18 @@ fun EditCombatantDialog(
                         targetName.isNotEmpty() &&
                         targetInitiative != null &&
                         dex != null &&
-                        other != null
+                        other != null &&
+                        statsValid
                     ) {
-                        onSave(targetName, targetInitiative, dex, other)
+                        onSave(
+                            targetName,
+                            targetInitiative,
+                            dex,
+                            other,
+                            parseProfileStat(hpText),
+                            parseProfileStat(acText),
+                            notes
+                        )
                     }
                 },
                 enabled = canSave
@@ -237,17 +291,4 @@ private fun EditBonusField(
             }
         }
     )
-}
-
-private fun parseEditBonus(text: String): Int? =
-    if (text.isBlank()) 0 else text.toIntOrNull()
-
-private fun formatEditBonusInput(value: Int): String =
-    if (value > 0) "+$value" else value.toString()
-
-private fun toggleEditSign(text: String): String = when {
-    text.startsWith("-") -> text.drop(1)
-    text.startsWith("+") -> "-" + text.drop(1)
-    text.isEmpty() -> "-"
-    else -> "-$text"
 }

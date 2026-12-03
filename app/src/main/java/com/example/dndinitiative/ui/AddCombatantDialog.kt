@@ -18,12 +18,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,14 +56,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.dndinitiative.R
+import com.example.dndinitiative.model.CharacterPreset
 import com.example.dndinitiative.model.Combatant
 import com.example.dndinitiative.model.InitiativeRoll
+import com.example.dndinitiative.model.MAX_NAME_LENGTH
+import com.example.dndinitiative.model.PresetSaveResult
 import com.example.dndinitiative.model.rollInitiative
 
 private const val MAX_QUANTITY = 20
 
 private val InitiativeInput = Regex("^-?\\d{0,4}$")
-private val BonusInput = Regex("^[+-]?\\d{0,3}$")
 
 /**
  * Сохраняем результаты броска при повороте экрана, чтобы пользователь
@@ -96,25 +101,36 @@ private val RollListSaver = Saver<List<InitiativeRoll>, ArrayList<Int>>(
  *
  * При количестве больше одного создаётся группа одинаковых NPC:
  * каждому бросается свой d20, а к имени добавляется порядковый номер.
+ * Профиль можно заполнить из сохранённого пресета или сохранить как пресет.
  */
 @Composable
 fun AddCombatantDialog(
     onDismiss: () -> Unit,
-    onAdd: (List<Combatant>) -> Unit
+    onAdd: (List<Combatant>) -> Unit,
+    presets: List<CharacterPreset> = emptyList(),
+    onSavePreset: (CharacterPreset) -> PresetSaveResult = { PresetSaveResult.INVALID }
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var quantity by rememberSaveable { mutableIntStateOf(1) }
     var initiativeText by rememberSaveable { mutableStateOf("") }
     var dexterityText by rememberSaveable { mutableStateOf("") }
     var otherBonusText by rememberSaveable { mutableStateOf("") }
+    var hpText by rememberSaveable { mutableStateOf("") }
+    var acText by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
     var rolls by rememberSaveable(stateSaver = RollListSaver) {
         mutableStateOf(emptyList<InitiativeRoll>())
     }
+    var showPresetPicker by rememberSaveable { mutableStateOf(false) }
+    var presetFeedback by rememberSaveable { mutableStateOf<String?>(null) }
 
     val initiative = initiativeText.toIntOrNull()
-    val dexterityModifier = parseBonus(dexterityText)
-    val otherBonus = parseBonus(otherBonusText)
+    val dexterityModifier = parseProfileBonus(dexterityText)
+    val otherBonus = parseProfileBonus(otherBonusText)
+    val hp = parseProfileStat(hpText)
+    val armorClass = parseProfileStat(acText)
     val bonusesValid = dexterityModifier != null && otherBonus != null
+    val statsValid = isProfileStatValid(hpText) && isProfileStatValid(acText)
     val rollsReady = rolls.isNotEmpty() && rolls.size == quantity
 
     val nameFocusRequester = remember { FocusRequester() }
@@ -128,8 +144,12 @@ fun AddCombatantDialog(
     val decreaseQuantityLabel = stringResource(R.string.decrease_quantity)
     val increaseQuantityLabel = stringResource(R.string.increase_quantity)
 
-    val canAdd = name.isNotBlank() && bonusesValid && (rollsReady || initiative != null)
+    val canAdd = name.isNotBlank() &&
+        bonusesValid &&
+        statsValid &&
+        (rollsReady || initiative != null)
     val canRoll = name.isNotBlank() && bonusesValid
+    val canSavePreset = name.isNotBlank() && bonusesValid && statsValid
 
     fun clearRolls() {
         if (rolls.isNotEmpty()) {
@@ -141,16 +161,18 @@ fun AddCombatantDialog(
     }
 
     fun updateDexterity(input: String) {
-        if (input.length <= 4 && input.matches(BonusInput)) {
+        if (input.length <= 4 && input.matches(ProfileBonusInput)) {
             clearRolls()
             dexterityText = input
+            presetFeedback = null
         }
     }
 
     fun updateOtherBonus(input: String) {
-        if (input.length <= 4 && input.matches(BonusInput)) {
+        if (input.length <= 4 && input.matches(ProfileBonusInput)) {
             clearRolls()
             otherBonusText = input
+            presetFeedback = null
         }
     }
 
@@ -188,9 +210,42 @@ fun AddCombatantDialog(
         }
     }
 
+    fun applyPreset(preset: CharacterPreset) {
+        name = preset.name
+        dexterityText = formatBonusInput(preset.dexterityModifier)
+        otherBonusText = formatBonusInput(preset.otherBonus)
+        hpText = formatProfileStat(preset.hp)
+        acText = formatProfileStat(preset.armorClass)
+        notes = preset.notes
+        presetFeedback = null
+        clearRolls()
+    }
+
+    fun savePreset() {
+        val dex = dexterityModifier ?: return
+        val other = otherBonus ?: return
+        if (name.isBlank() || !statsValid) return
+
+        val result = onSavePreset(
+            CharacterPreset(
+                name = name.trim(),
+                dexterityModifier = dex,
+                otherBonus = other,
+                hp = hp,
+                armorClass = armorClass,
+                notes = notes
+            )
+        )
+        presetFeedback = when (result) {
+            PresetSaveResult.CREATED -> "created"
+            PresetSaveResult.UPDATED -> "updated"
+            PresetSaveResult.INVALID -> "invalid"
+        }
+    }
+
     fun submit() {
         val baseName = name.trim()
-        if (baseName.isEmpty() || !bonusesValid) return
+        if (baseName.isEmpty() || !bonusesValid || !statsValid) return
         val dex = dexterityModifier ?: return
         val other = otherBonus ?: return
 
@@ -200,7 +255,10 @@ fun AddCombatantDialog(
                     name = participantName(baseName, index, quantity),
                     initiative = roll.total,
                     dexterityModifier = dex,
-                    otherBonus = other
+                    otherBonus = other,
+                    hp = hp,
+                    armorClass = armorClass,
+                    notes = notes.trim()
                 )
             }
         } else {
@@ -210,7 +268,10 @@ fun AddCombatantDialog(
                     name = participantName(baseName, index, quantity),
                     initiative = manualInitiative,
                     dexterityModifier = dex,
-                    otherBonus = other
+                    otherBonus = other,
+                    hp = hp,
+                    armorClass = armorClass,
+                    notes = notes.trim()
                 )
             }
         }
@@ -222,6 +283,13 @@ fun AddCombatantDialog(
 
     LaunchedEffect(Unit) {
         nameFocusRequester.requestFocus()
+    }
+
+    val feedbackText = when (presetFeedback) {
+        "created" -> stringResource(R.string.presets_saved_inline)
+        "updated" -> stringResource(R.string.presets_updated_inline)
+        "invalid" -> stringResource(R.string.presets_save_error)
+        else -> null
     }
 
     AlertDialog(
@@ -237,13 +305,18 @@ fun AddCombatantDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 500.dp)
+                    .heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { if (it.length <= 40) name = it },
+                    onValueChange = {
+                        if (it.length <= MAX_NAME_LENGTH) {
+                            name = it
+                            presetFeedback = null
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(nameFocusRequester),
@@ -255,6 +328,21 @@ fun AddCombatantDialog(
                         onNext = { dexterityFocusRequester.requestFocus() }
                     )
                 )
+
+                OutlinedButton(
+                    onClick = { showPresetPicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = presets.isNotEmpty(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.presets_pick))
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -316,7 +404,7 @@ fun AddCombatantDialog(
                         placeholder = stringResource(R.string.dexterity_modifier_hint),
                         isError = dexterityModifier == null,
                         signToggleLabel = signToggleLabel,
-                        onToggleSign = { updateDexterity(toggleSign(dexterityText)) },
+                        onToggleSign = { updateDexterity(toggleProfileBonusSign(dexterityText)) },
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(dexterityFocusRequester),
@@ -330,7 +418,7 @@ fun AddCombatantDialog(
                         placeholder = stringResource(R.string.other_bonus_hint),
                         isError = otherBonus == null,
                         signToggleLabel = signToggleLabel,
-                        onToggleSign = { updateOtherBonus(toggleSign(otherBonusText)) },
+                        onToggleSign = { updateOtherBonus(toggleProfileBonusSign(otherBonusText)) },
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(otherBonusFocusRequester),
@@ -350,6 +438,60 @@ fun AddCombatantDialog(
                         text = stringResource(R.string.bonus_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                ProfileStatsFields(
+                    hpText = hpText,
+                    onHpChange = {
+                        hpText = it
+                        presetFeedback = null
+                    },
+                    acText = acText,
+                    onAcChange = {
+                        acText = it
+                        presetFeedback = null
+                    }
+                )
+
+                ProfileNotesField(
+                    value = notes,
+                    onValueChange = {
+                        notes = it
+                        presetFeedback = null
+                    }
+                )
+
+                Text(
+                    text = stringResource(R.string.profile_optional_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedButton(
+                    onClick = { savePreset() },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = canSavePreset,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.presets_save))
+                }
+
+                if (feedbackText != null) {
+                    Text(
+                        text = feedbackText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (presetFeedback == "invalid") {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
                     )
                 }
 
@@ -447,6 +589,17 @@ fun AddCombatantDialog(
             }
         }
     )
+
+    if (showPresetPicker) {
+        PresetPickerDialog(
+            presets = presets,
+            onDismiss = { showPresetPicker = false },
+            onSelect = { preset ->
+                applyPreset(preset)
+                showPresetPicker = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -569,8 +722,8 @@ private fun RollBreakdown(roll: InitiativeRoll) {
         text = stringResource(
             R.string.roll_breakdown,
             roll.d20,
-            formatBonus(roll.dexterityModifier),
-            formatBonus(roll.otherBonus),
+            formatBonusInput(roll.dexterityModifier),
+            formatBonusInput(roll.otherBonus),
             roll.total
         ),
         style = MaterialTheme.typography.bodySmall,
@@ -578,19 +731,6 @@ private fun RollBreakdown(roll: InitiativeRoll) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis
     )
-}
-
-private fun parseBonus(text: String): Int? =
-    if (text.isBlank()) 0 else text.toIntOrNull()
-
-private fun formatBonus(value: Int): String =
-    if (value > 0) "+$value" else value.toString()
-
-private fun toggleSign(text: String): String = when {
-    text.startsWith("-") -> text.drop(1)
-    text.startsWith("+") -> "-" + text.drop(1)
-    text.isEmpty() -> "-"
-    else -> "-$text"
 }
 
 private fun participantName(baseName: String, index: Int, quantity: Int): String =

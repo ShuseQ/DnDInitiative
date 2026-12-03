@@ -178,12 +178,15 @@ data class CombatState(
         name: String,
         initiative: Int,
         dexterityModifier: Int,
-        otherBonus: Int
+        otherBonus: Int,
+        hp: Int? = null,
+        armorClass: Int? = null,
+        notes: String = ""
     ): CombatState {
         val index = combatants.indexOfFirst { it.id == id }
         if (index == -1) return this
 
-        val cleanName = name.trim()
+        val cleanName = name.trim().take(MAX_NAME_LENGTH)
         if (cleanName.isEmpty()) return this
 
         val setupInProgress = round == 1 && currentIndex == 0
@@ -192,8 +195,11 @@ data class CombatState(
         updated[index] = updated[index].copy(
             name = cleanName,
             initiative = initiative,
-            dexterityModifier = dexterityModifier,
-            otherBonus = otherBonus
+            dexterityModifier = dexterityModifier.coerceIn(-MAX_BONUS_VALUE, MAX_BONUS_VALUE),
+            otherBonus = otherBonus.coerceIn(-MAX_BONUS_VALUE, MAX_BONUS_VALUE),
+            hp = hp?.coerceIn(0, MAX_STAT_VALUE),
+            armorClass = armorClass?.coerceIn(0, MAX_STAT_VALUE),
+            notes = notes.trim().take(MAX_NOTES_LENGTH)
         )
         val sorted = updated.sortedByDescending { it.initiative }
 

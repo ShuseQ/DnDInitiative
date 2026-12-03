@@ -8,6 +8,8 @@ import com.example.dndinitiative.model.EffectPolarity
 import com.example.dndinitiative.model.MAX_EFFECT_NAME_LENGTH
 import com.example.dndinitiative.model.MAX_EFFECT_TURNS
 import com.example.dndinitiative.model.MAX_EXHAUSTION_LEVEL
+import com.example.dndinitiative.model.MAX_NOTES_LENGTH
+import com.example.dndinitiative.model.MAX_STAT_VALUE
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -29,6 +31,9 @@ object CombatStateJson {
                     put("initiative", combatant.initiative)
                     put("dexterityModifier", combatant.dexterityModifier)
                     put("otherBonus", combatant.otherBonus)
+                    combatant.hp?.let { put("hp", it) }
+                    combatant.armorClass?.let { put("armorClass", it) }
+                    put("notes", combatant.notes)
                     put("effects", JSONArray().apply {
                         combatant.effects.forEach { effect ->
                             put(JSONObject().apply {
@@ -63,6 +68,9 @@ object CombatStateJson {
                             initiative = item.getInt("initiative"),
                             dexterityModifier = item.optInt("dexterityModifier", 0),
                             otherBonus = item.optInt("otherBonus", 0),
+                            hp = item.optNullableStat("hp"),
+                            armorClass = item.optNullableStat("armorClass"),
+                            notes = item.optString("notes").trim().take(MAX_NOTES_LENGTH),
                             effects = parseEffects(item)
                         )
                     )
@@ -122,5 +130,15 @@ object CombatStateJson {
                 if (restored != null) add(restored)
             }
         }
+    }
+
+    private fun JSONObject.optNullableStat(key: String): Int? {
+        if (!has(key) || isNull(key)) return null
+        val number = when (val value = opt(key)) {
+            is Number -> value.toInt()
+            is String -> value.trim().toIntOrNull()
+            else -> null
+        } ?: return null
+        return number.coerceIn(0, MAX_STAT_VALUE)
     }
 }
