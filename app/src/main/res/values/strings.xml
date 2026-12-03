@@ -52,7 +52,11 @@
     <string name="roll_result_title">Результат броска</string>
     <string name="roll_results_title">Результаты броска</string>
     <string name="roll_breakdown">d20 %1$d · Ловкость %2$s · прочее %3$s = %4$d</string>
+    <string name="roll_breakdown_with_name">%1$s: d20 %2$d · Ловкость %3$s · прочее %4$s = %5$d</string>
     <string name="roll_total">Итог: %1$d</string>
+    <string name="roll_more">…и ещё %1$d</string>
+    <string name="roll_details">Подробнее</string>
+    <string name="close">Закрыть</string>
     <string name="batch_manual_hint">Без броска все участники получат одинаковую инициативу.</string>
 
     <string name="modifiers_summary">Ловк. %1$s · прочее %2$s</string>

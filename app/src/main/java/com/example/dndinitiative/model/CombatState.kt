@@ -62,57 +62,91 @@ data class CombatState(
      * Список сразу пересортировывается, но текущий ход остаётся за тем же
      * персонажем, а номер раунда не меняется.
      */
-    fun rerollCombatant(id: String, random: Random = Random.Default): CombatState {
+    fun rerollCombatant(id: String, random: Random = Random.Default): CombatState =
+        rerollCombatantWithOutcome(id, random).state
+
+    /**
+     * Перебрасывает одного участника и возвращает данные броска для уведомления.
+     * Если участник не найден, состояние не меняется, а список бросков пуст.
+     */
+    fun rerollCombatantWithOutcome(
+        id: String,
+        random: Random = Random.Default
+    ): RerollOutcome {
         val index = combatants.indexOfFirst { it.id == id }
-        if (index == -1) return this
+        if (index == -1) return RerollOutcome(this)
 
         val setupInProgress = round == 1 && currentIndex == 0
         val currentId = currentCombatant?.id
         val updated = combatants.toMutableList()
         val combatant = updated[index]
-        updated[index] = combatant.copy(
-            initiative = rollInitiative(
-                dexterityModifier = combatant.dexterityModifier,
-                otherBonus = combatant.otherBonus,
-                random = random
-            ).total
+        val roll = rollInitiative(
+            dexterityModifier = combatant.dexterityModifier,
+            otherBonus = combatant.otherBonus,
+            random = random
         )
+        updated[index] = combatant.copy(initiative = roll.total)
         val sorted = updated.sortedByDescending { it.initiative }
 
-        return copy(
-            combatants = sorted,
-            currentIndex = if (setupInProgress) {
-                0
-            } else {
-                sorted.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-            }
+        return RerollOutcome(
+            state = copy(
+                combatants = sorted,
+                currentIndex = if (setupInProgress) {
+                    0
+                } else {
+                    sorted.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                }
+            ),
+            rolls = listOf(
+                CombatantRoll(
+                    combatantId = combatant.id,
+                    combatantName = combatant.name,
+                    roll = roll
+                )
+            )
         )
     }
 
     /** Перебрасывает отдельный d20 каждому участнику, сохраняя текущий ход и раунд. */
-    fun rerollAll(random: Random = Random.Default): CombatState {
-        if (combatants.isEmpty()) return this
+    fun rerollAll(random: Random = Random.Default): CombatState =
+        rerollAllWithOutcome(random).state
+
+    /**
+     * Перебрасывает всем отдельный d20 с их бонусами и возвращает формулы
+     * в новом порядке хода. Пустое состояние остаётся без изменений.
+     */
+    fun rerollAllWithOutcome(random: Random = Random.Default): RerollOutcome {
+        if (combatants.isEmpty()) return RerollOutcome(this)
 
         val setupInProgress = round == 1 && currentIndex == 0
         val currentId = currentCombatant?.id
-        val updated = combatants.map { combatant ->
-            combatant.copy(
-                initiative = rollInitiative(
+        val rolls = combatants.map { combatant ->
+            CombatantRoll(
+                combatantId = combatant.id,
+                combatantName = combatant.name,
+                roll = rollInitiative(
                     dexterityModifier = combatant.dexterityModifier,
                     otherBonus = combatant.otherBonus,
                     random = random
-                ).total
+                )
             )
         }
+        val updated = combatants.mapIndexed { index, combatant ->
+            combatant.copy(initiative = rolls[index].roll.total)
+        }
         val sorted = updated.sortedByDescending { it.initiative }
+        val rollsById = rolls.associateBy { it.combatantId }
 
-        return copy(
-            combatants = sorted,
-            currentIndex = if (setupInProgress) {
-                0
-            } else {
-                sorted.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-            }
+        return RerollOutcome(
+            state = copy(
+                combatants = sorted,
+                currentIndex = if (setupInProgress) {
+                    0
+                } else {
+                    sorted.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                }
+            ),
+            rolls = sorted.mapNotNull { rollsById[it.id] }
         )
     }
 

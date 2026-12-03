@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
                     onAdjustExhaustion = viewModel::adjustExhaustion,
                     onNextTurn = viewModel::nextTurn,
                     onRemoveCombatant = viewModel::removeCombatant,
-                    onClearAll = viewModel::clearAll
+                    onClearAll = viewModel::clearAll,
+                    rollEvents = viewModel.rollEvents
                 )
             }
         }

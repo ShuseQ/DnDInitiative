@@ -12,12 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,20 +38,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,10 +71,13 @@ import com.example.dndinitiative.R
 import com.example.dndinitiative.model.CombatEffect
 import com.example.dndinitiative.model.CombatState
 import com.example.dndinitiative.model.Combatant
+import com.example.dndinitiative.model.CombatantRoll
 import com.example.dndinitiative.model.EffectKind
 import com.example.dndinitiative.model.EffectPolarity
 import com.example.dndinitiative.ui.theme.DndInitiativeTheme
 import com.example.dndinitiative.ui.theme.TurnOutline
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,13 +105,60 @@ fun InitiativeScreen(
     onNextTurn: () -> Unit,
     onRemoveCombatant: (String) -> Unit,
     onClearAll: () -> Unit,
+    rollEvents: Flow<List<CombatantRoll>> = emptyFlow(),
     modifier: Modifier = Modifier
 ) {
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var editingCombatantId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailedRolls by remember { mutableStateOf<List<CombatantRoll>?>(null) }
     val editingCombatant = editingCombatantId?.let { id ->
         state.combatants.firstOrNull { it.id == id }
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(rollEvents) {
+        rollEvents.collect { rolls ->
+            if (rolls.isEmpty()) return@collect
+
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val visibleRolls = rolls.take(MAX_ROLLS_IN_SNACKBAR)
+            val message = buildString {
+                visibleRolls.forEachIndexed { index, combatantRoll ->
+                    if (index > 0) append('\n')
+                    append(
+                        context.getString(
+                            R.string.roll_breakdown_with_name,
+                            combatantRoll.combatantName,
+                            combatantRoll.roll.d20,
+                            formatBonusValue(combatantRoll.roll.dexterityModifier),
+                            formatBonusValue(combatantRoll.roll.otherBonus),
+                            combatantRoll.roll.total
+                        )
+                    )
+                }
+                val hiddenCount = rolls.size - visibleRolls.size
+                if (hiddenCount > 0) {
+                    append('\n')
+                    append(context.getString(R.string.roll_more, hiddenCount))
+                }
+            }
+
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = if (rolls.size > visibleRolls.size) {
+                    context.getString(R.string.roll_details)
+                } else {
+                    null
+                },
+                withDismissAction = true,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                detailedRolls = rolls
+            }
+        }
     }
 
     Scaffold(
@@ -151,7 +209,8 @@ fun InitiativeScreen(
         },
         bottomBar = {
             NextTurnBar(state = state, onNextTurn = onNextTurn)
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         if (state.combatants.isEmpty()) {
             EmptyState(
@@ -283,6 +342,63 @@ fun InitiativeScreen(
             }
         )
     }
+
+    if (detailedRolls != null) {
+        RollDetailsDialog(
+            rolls = detailedRolls.orEmpty(),
+            onDismiss = { detailedRolls = null }
+        )
+    }
+}
+
+@Composable
+private fun RollDetailsDialog(
+    rolls: List<CombatantRoll>,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.roll_results_title),
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items = rolls, key = { it.combatantId }) { combatantRoll ->
+                    Column {
+                        Text(
+                            text = combatantRoll.combatantName,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.roll_breakdown,
+                                combatantRoll.roll.d20,
+                                formatBonusValue(combatantRoll.roll.dexterityModifier),
+                                formatBonusValue(combatantRoll.roll.otherBonus),
+                                combatantRoll.roll.total
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    )
 }
 
 @Composable
@@ -410,7 +526,11 @@ private fun CombatantCard(
                 modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                InitiativeBadge(initiative = combatant.initiative)
+                CombatantAvatar(
+                    name = combatant.name,
+                    initiative = combatant.initiative,
+                    isCurrent = isCurrent
+                )
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -519,25 +639,6 @@ private fun CombatantCard(
                 modifier = Modifier.padding(start = 14.dp, end = 8.dp, bottom = 10.dp)
             )
         }
-    }
-}
-
-@Composable
-private fun InitiativeBadge(initiative: Int) {
-    Box(
-        modifier = Modifier
-            .sizeIn(minWidth = 56.dp, minHeight = 52.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = initiative.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            maxLines = 1
-        )
     }
 }
 
@@ -706,6 +807,8 @@ private val previewState = CombatState(
     currentIndex = 1,
     round = 2
 )
+
+private const val MAX_ROLLS_IN_SNACKBAR = 5
 
 private fun formatBonusValue(value: Int): String =
     if (value > 0) "+$value" else value.toString()

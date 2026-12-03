@@ -38,3 +38,16 @@ fun rollInitiative(
     dexterityModifier = dexterityModifier,
     otherBonus = otherBonus
 )
+
+/** Один переброс участника: данные нужны для показа формулы на экране. */
+data class CombatantRoll(
+    val combatantId: String,
+    val combatantName: String,
+    val roll: InitiativeRoll
+)
+
+/** Новое состояние боя вместе с результатами бросков, которые к нему привели. */
+data class RerollOutcome(
+    val state: CombatState,
+    val rolls: List<CombatantRoll> = emptyList()
+)

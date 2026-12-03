@@ -5,11 +5,16 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import com.example.dndinitiative.data.CombatStateJson
 import com.example.dndinitiative.model.Combatant
+import com.example.dndinitiative.model.CombatantRoll
 import com.example.dndinitiative.model.CombatState
 import com.example.dndinitiative.model.EffectKind
 import com.example.dndinitiative.model.EffectPolarity
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class InitiativeViewModel(application: Application) : AndroidViewModel(application) {
@@ -19,6 +24,12 @@ class InitiativeViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _state = MutableStateFlow(loadState())
     val state: StateFlow<CombatState> = _state.asStateFlow()
+
+    private val _rollEvents = MutableSharedFlow<List<CombatantRoll>>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val rollEvents: SharedFlow<List<CombatantRoll>> = _rollEvents.asSharedFlow()
 
     fun addCombatant(name: String, initiative: Int) {
         if (name.isBlank()) return
@@ -31,12 +42,18 @@ class InitiativeViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun rerollCombatant(id: String) {
-        update { it.rerollCombatant(id) }
+        val outcome = _state.value.rerollCombatantWithOutcome(id)
+        if (outcome.rolls.isEmpty()) return
+        applyState(outcome.state)
+        _rollEvents.tryEmit(outcome.rolls)
     }
 
     fun rerollAll() {
         if (_state.value.combatants.isEmpty()) return
-        update { it.rerollAll() }
+        val outcome = _state.value.rerollAllWithOutcome()
+        if (outcome.rolls.isEmpty()) return
+        applyState(outcome.state)
+        _rollEvents.tryEmit(outcome.rolls)
     }
 
     fun updateCombatantModifiers(id: String, dexterityModifier: Int, otherBonus: Int) {
@@ -88,7 +105,10 @@ class InitiativeViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun update(transform: (CombatState) -> CombatState) {
-        val updated = transform(_state.value)
+        applyState(transform(_state.value))
+    }
+
+    private fun applyState(updated: CombatState) {
         _state.value = updated
         preferences.edit()
             .putString(KEY_COMBAT_STATE, CombatStateJson.toJson(updated))
